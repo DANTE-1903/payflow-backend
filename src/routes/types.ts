@@ -238,12 +238,21 @@ export interface MandatePage {
   nextCursor: string | null;
 }
 
-/** A settled charge with its amount/fee breakdown spelled out (#227). */
-export interface ChargeHistoryRow extends ChargeRow {
-  /** What the subscriber paid: `amount + fee`, token's smallest unit. */
-  gross_amount: string;
-  /** What the merchant kept: the charge `amount`, token's smallest unit. */
-  net_amount: string;
+/** A per-id error in a batch mandate lookup. */
+export interface BatchMandateError {
+  /** Stable error code; `mandate_not_found` when no mandate has that id. */
+  code: string;
+  message: string;
+}
+
+/**
+ * `POST /api/mandates/batch`: a map of id -> mandate object for the ids that
+ * exist, plus an error object per id that does not. Keys are the decimal id
+ * strings.
+ */
+export interface BatchMandatesResponse {
+  mandates: Record<string, MandateRow>;
+  errors: Record<string, BatchMandateError>;
 }
 
 export interface ChargePage {
