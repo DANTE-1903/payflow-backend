@@ -613,11 +613,12 @@ function apiPaths(root: string): Record<string, PathItemObject> {
         tags: ["mandates"],
         summary: "A mandate's settlement history",
         description:
-          "The charges settled for this mandate, newest first. `from` and `to` filter by the charge's ledger close time and are both inclusive; `to` covers the whole second. Each accepts unix seconds or an ISO 8601 date/date-time. A date-only `2026-10-01` covers the whole UTC day, while `2026-10-01T12:00:00Z` is that exact instant. A `from` later than `to` is `400 invalid_request`.",
+          "The charges settled for this mandate, newest first, cursor-paginated: pass `nextCursor` back as `cursor` for the next page (null on the final page). Each charge carries its amount/fee breakdown: `gross_amount` is what the subscriber paid (`amount + fee`) and `net_amount` what the merchant kept (`amount`). `from` and `to` filter by the charge's ledger close time and are both inclusive; `to` covers the whole second. Each accepts unix seconds or an ISO 8601 date/date-time. A date-only `2026-10-01` covers the whole UTC day, while `2026-10-01T12:00:00Z` is that exact instant. A `from` later than `to` is `400 invalid_request`.",
         operationId: `listMandateCharges${operationSuffix(root)}`,
         parameters: [
           idParameter(),
           limitParameter(),
+          cursorParameter(),
           dateBoundParameter("from", "Start of the range, inclusive. Unbounded when absent."),
           dateBoundParameter("to", "End of the range, inclusive. Unbounded when absent."),
         ],
@@ -629,9 +630,13 @@ function apiPaths(root: string): Record<string, PathItemObject> {
                 schema: {
                   type: "object",
                   properties: {
-                    charges: { type: "array", items: { $ref: "#/components/schemas/Charge" } },
+                    charges: { type: "array", items: { $ref: "#/components/schemas/ChargeHistoryItem" } },
+                    nextCursor: {
+                      type: ["string", "null"],
+                      description: "Opaque cursor to fetch the next page; null when this is the final page.",
+                    },
                   },
-                  required: ["charges"],
+                  required: ["charges", "nextCursor"],
                 },
               },
             },
@@ -2451,6 +2456,19 @@ function componentSchemas(): Record<string, SchemaObject> {
         "next_charge",
         "ledger",
         "created_at",
+      ],
+    },
+    ChargeHistoryItem: {
+      allOf: [
+        { $ref: "#/components/schemas/Charge" },
+        {
+          type: "object",
+          properties: {
+            gross_amount: { ...amount(), description: "What the subscriber paid: amount + fee." },
+            net_amount: { ...amount(), description: "What the merchant kept: the charge amount." },
+          },
+          required: ["gross_amount", "net_amount"],
+        },
       ],
     },
     DueMandate: {

@@ -8,6 +8,7 @@ import {
 import { MAX_CHURN_BUCKETS, SECONDS_PER_MONTH, SECONDS_PER_YEAR } from "../routes/helpers.ts";
 import type {
   ChargeAttemptRow,
+  ChargeHistoryRow,
   ChargeRow,
   ChurnBucket,
   ChurnBucketSize,
@@ -445,6 +446,53 @@ export async function listMandateCharges(
     `SELECT * FROM charges WHERE ${where.join(" AND ")} ORDER BY ledger DESC LIMIT ?`,
     args,
   );
+}
+
+/** Keyset position in a mandate's charge history: (ledger DESC, tx_hash ASC). */
+export interface ChargeHistoryCursor {
+  ledger: number;
+  txHash: string;
+}
+
+/**
+ * One cursor page of a mandate's charge history (#227), newest first, with
+ * the amount/fee breakdown (`gross_amount = amount + fee`, `net_amount =
+ * amount`) computed in bigint so no precision is lost. Fetches one extra row
+ * to tell whether a further page exists; the cursor is a keyset position,
+ * never an offset, so charges indexed between pages cannot skip or repeat.
+ */
+export async function listMandateChargePage(
+  db: Storage,
+  mandateId: number,
+  limit: number,
+  from?: number,
+  to?: number,
+  cursor?: ChargeHistoryCursor,
+): Promise<{ charges: ChargeHistoryRow[]; nextCursor: ChargeHistoryCursor | null }> {
+  const where = ["mandate_id = ?"];
+  const args: unknown[] = [mandateId];
+  if (from !== undefined) { where.push("created_at >= ?"); args.push(from * 1000); }
+  if (to !== undefined) { where.push("created_at < ?"); args.push((to + 1) * 1000); }
+  if (cursor !== undefined) {
+    where.push("(ledger < ? OR (ledger = ? AND tx_hash > ?))");
+    args.push(cursor.ledger, cursor.ledger, cursor.txHash);
+  }
+  args.push(limit + 1);
+  const rows = await db.all<ChargeRow>(
+    `SELECT * FROM charges WHERE ${where.join(" AND ")} ORDER BY ledger DESC, tx_hash ASC LIMIT ?`,
+    args,
+  );
+  const page = rows.slice(0, limit);
+  const charges = page.map((row) => ({
+    ...row,
+    gross_amount: String(BigInt(row.amount) + BigInt(row.fee)),
+    net_amount: row.amount,
+  }));
+  const last = page[page.length - 1];
+  return {
+    charges,
+    nextCursor: rows.length > limit && last ? { ledger: last.ledger, txHash: last.tx_hash } : null,
+  };
 }
 
 /**

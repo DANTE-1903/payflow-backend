@@ -54,6 +54,7 @@ export type {
   ApiKeyListResponse,
   ChargeAttemptPage,
   ChargeAttemptRow,
+  ChargeHistoryRow,
   ChargePage,
   ChargeRow,
   ChurnBucket,
@@ -140,6 +141,8 @@ export interface PageQuery {
 }
 
 export interface ChargesQuery extends PageQuery {
+  /** Opaque cursor from a previous page; fetch the page after it. */
+  cursor?: string;
   /** Start of the range, inclusive: unix seconds or an ISO 8601 date. */
   from?: number | string;
   /** End of the range, inclusive: unix seconds or an ISO 8601 date. */
