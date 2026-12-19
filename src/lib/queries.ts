@@ -44,6 +44,7 @@ export interface ListCursorFilter {
 export interface ListPlansFilter extends ListCursorFilter {
   merchant?: string | undefined;
   q?: string | undefined;
+  namePrefix?: string | undefined;
   active?: boolean | undefined;
   token?: string | undefined;
 }
@@ -116,6 +117,16 @@ function planFilter(filter: Omit<ListPlansFilter, "cursor" | "limit">): {
       .replace(/_/g, "\\_");
     conditions.push("LOWER(name) LIKE LOWER(?) ESCAPE '\\'");
     args.push(`%${escaped}%`);
+  }
+  if (filter.namePrefix) {
+    const escaped = filter.namePrefix
+      .replace(/\\/g, "\\\\")
+      .replace(/%/g, "\\%")
+      .replace(/_/g, "\\_");
+    // Prefix (not substring) so the plans_name_lower index can serve the
+    // range; LIKE wildcards in the caller's prefix stay literal.
+    conditions.push("LOWER(name) LIKE LOWER(?) ESCAPE '\\'");
+    args.push(`${escaped}%`);
   }
   if (filter.active !== undefined) {
     conditions.push("active = ?");

@@ -109,6 +109,10 @@ const API_PATH = "/api/v1";
 
 export interface PlansQuery {
   merchant?: string;
+  /** Case-insensitive substring match on the plan name. */
+  q?: string;
+  /** Case-insensitive name-prefix match for discovery search (#225). */
+  name_prefix?: string;
   /** Only plans with this active status: `true` for open plans, `false` for deactivated ones. */
   active?: boolean;
   /** Only plans for this token: `native` or a contract address. */

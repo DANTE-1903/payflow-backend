@@ -390,6 +390,21 @@ function apiPaths(root: string): Record<string, PathItemObject> {
         parameters: [
           merchantParameter(),
           {
+            name: "q",
+            in: "query",
+            required: false,
+            description: "Case-insensitive substring match on the plan name.",
+            schema: { type: "string", maxLength: 256 },
+          },
+          {
+            name: "name_prefix",
+            in: "query",
+            required: false,
+            description:
+              "Case-insensitive plan-name prefix for discovery search, served by the normalized-name index. Unlike `q`, it matches only from the start of the name.",
+            schema: { type: "string", maxLength: 256 },
+          },
+          {
             name: "active",
             in: "query",
             required: false,
